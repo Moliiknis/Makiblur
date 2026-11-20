@@ -41,6 +41,7 @@
 enum
 {
     SK_INPUT = 0,
+    SK_UI, // "Interface": Full | Minimal
     SK_SHUTTER,
     SK_SAMPLES,
     SK_QUALITY,
@@ -60,7 +61,8 @@ enum
     SMOOTHNESS_DISK_ID,
     MIN_MOTION_DISK_ID,
     SKIP_DUPES_DISK_ID,
-    OUTPUT_DISK_ID
+    OUTPUT_DISK_ID,
+    UI_DISK_ID = 100
 };
 
 enum

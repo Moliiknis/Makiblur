@@ -7,6 +7,7 @@
 // to need them: the frames two away are rendered only when the nearer one is a duplicate.
 
 #include "Streak.h"
+#include "MakiUI.h"
 #include "Flow.h"
 
 #include <algorithm>
@@ -385,9 +386,10 @@ static PF_Err About(PF_InData* in_data, PF_OutData* out_data, PF_ParamDef* param
 static PF_Err GlobalSetup(PF_InData* in_data, PF_OutData* out_data, PF_ParamDef* params[], PF_LayerDef* output)
 {
     out_data->my_version = PF_VERSION(MAJOR_VERSION, MINOR_VERSION, BUG_VERSION, STAGE_VERSION, BUILD_VERSION);
-    out_data->out_flags = PF_OutFlag_DEEP_COLOR_AWARE | PF_OutFlag_WIDE_TIME_INPUT;
+    out_data->out_flags = PF_OutFlag_DEEP_COLOR_AWARE | PF_OutFlag_WIDE_TIME_INPUT | PF_OutFlag_SEND_UPDATE_PARAMS_UI;
     out_data->out_flags2 = PF_OutFlag2_AUTOMATIC_WIDE_TIME_INPUT | PF_OutFlag2_SUPPORTS_SMART_RENDER |
                            PF_OutFlag2_FLOAT_COLOR_AWARE | PF_OutFlag2_SUPPORTS_THREADED_RENDERING;
+    MakiUI_Register(in_data, SK_NAME);
     return PF_Err_NONE;
 }
 
@@ -396,6 +398,7 @@ static PF_Err ParamsSetup(PF_InData* in_data, PF_OutData* out_data, PF_ParamDef*
     PF_Err err = PF_Err_NONE;
     PF_ParamDef def;
 
+    PF_ADD_POPUPX(MAKIUI_NAME, MakiUI_NUM_CHOICES, MakiUI_FULL, MAKIUI_CHOICES, MAKIUI_FLAGS, UI_DISK_ID);
     PF_ADD_FLOAT_SLIDERX("Shutter Angle", 0, 1440, 0, 720, 180, PF_Precision_INTEGER, 0, 0, SHUTTER_DISK_ID);
     PF_ADD_FLOAT_SLIDERX("Max Samples", 2, 128, 2, 64, 24, PF_Precision_INTEGER, 0, 0, SAMPLES_DISK_ID);
     AEFX_CLR_STRUCT(def);
@@ -542,6 +545,16 @@ extern "C" DllExport PF_Err PluginDataEntryFunction2(PF_PluginDataPtr inPtr,
     return result;
 }
 
+// Minimal keeps only Shutter Angle.
+static void UpdateInterface(PF_InData* in_data, PF_ParamDef* params[])
+{
+    const bool minimal = params[SK_UI]->u.pd.value == MakiUI_MINIMAL;
+    bool hidden[SK_NUM_PARAMS] = {};
+    for (int i = SK_UI + 1; i < SK_NUM_PARAMS; ++i)
+        hidden[i] = minimal && i != SK_SHUTTER;
+    MakiUI_Apply(in_data, hidden, SK_NUM_PARAMS);
+}
+
 PF_Err EffectMain(
     PF_Cmd cmd, PF_InData* in_data, PF_OutData* out_data, PF_ParamDef* params[], PF_LayerDef* output, void* extra)
 {
@@ -558,6 +571,10 @@ PF_Err EffectMain(
             break;
         case PF_Cmd_PARAMS_SETUP:
             err = ParamsSetup(in_data, out_data, params, output);
+            break;
+        case PF_Cmd_UPDATE_PARAMS_UI:
+        case PF_Cmd_USER_CHANGED_PARAM:
+            UpdateInterface(in_data, params);
             break;
         case PF_Cmd_SMART_PRE_RENDER:
             err = PreRender(in_data, out_data, reinterpret_cast<PF_PreRenderExtra*>(extra));
